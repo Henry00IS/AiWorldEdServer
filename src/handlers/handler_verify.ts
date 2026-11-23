@@ -9,6 +9,7 @@ import type { ConnectionVerifyHeldMessage, ConnectionVerifyOutcome } from '../co
 import { sessionSend, sessionSendError, type ConnectionSession } from '../connection/connection_session.ts';
 import type { Room } from '../rooms/room.ts';
 import type { ServerCore } from '../server/server_core.ts';
+import { serverKick } from '../server/server_kick_log.ts';
 import { CLOSE_CODES, type ClientMessage, type VerifyQueryMessage } from '../shared/protocol_definitions.ts';
 
 /** Ids the owner is asked about. */
@@ -98,7 +99,7 @@ export function verifyHoldOrRun(
   bytes: number,
 ): void {
   if (session.verify.pending === null) return core.lockOrEditRoute(session, message);
-  if (!session.verify.hold(message, bytes)) session.close(CLOSE_CODES.rateLimited, 'too many requests held');
+  if (!session.verify.hold(message, bytes)) serverKick(session, CLOSE_CODES.rateLimited, 'too many requests held');
 }
 
 /**

@@ -28,7 +28,12 @@ On start the relay prints one JSON line describing what it is doing, for example
 
 Risky combinations add `relay.warning` lines. An invalid setting prints a `relay.error`
 line naming the variable and exits with status 1, so a typo never starts a relay with
-settings you did not ask for. `GET /healthz` answers `ok` for health checks.
+settings you did not ask for. When the relay closes a connection because the client was
+at fault (a protocol violation, a rate limit or abuse), it prints one `relay.kick` line
+with the user id, the display name when it is known, the room id when the client is in a
+room, the close code and the reason. Ordinary connects, disconnects, handshake timeouts,
+slow consumers, host kicks and shutdowns are not logged. `GET /healthz` answers `ok` for
+health checks.
 
 ## Connect the editor
 

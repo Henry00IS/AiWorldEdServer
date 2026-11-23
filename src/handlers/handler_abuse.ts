@@ -8,6 +8,7 @@
  */
 import type { ConnectionSession } from '../connection/connection_session.ts';
 import type { ServerCore } from '../server/server_core.ts';
+import { serverKick } from '../server/server_kick_log.ts';
 import { CLOSE_CODES } from '../shared/protocol_definitions.ts';
 
 /**
@@ -51,8 +52,7 @@ export function abuseThrottled(core: ServerCore, session: ConnectionSession): bo
 function abuseClose(core: ServerCore, session: ConnectionSession, reason: string): void {
   abuseFlag(session, reason, true);
   session.room?.joinCooldownSet(session.ipKey, performance.now() + core.config.abuseRoomCooldownMs);
-  console.warn(`abuse: closed user ${session.user} in room ${session.room?.id ?? '-'}: ${reason}`);
-  session.close(CLOSE_CODES.abuse, `abuse: ${reason}`.slice(0, 120));
+  serverKick(session, CLOSE_CODES.abuse, `abuse: ${reason}`.slice(0, 120));
 }
 
 /**

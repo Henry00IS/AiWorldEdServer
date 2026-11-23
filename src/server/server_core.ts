@@ -30,6 +30,7 @@ import { handlerSelect } from '../handlers/handler_select.ts';
 import { handlerTyping } from '../handlers/handler_typing.ts';
 import { handlerTransfer, handlerTransferChunk, transferSessionClosed } from '../handlers/handler_transfer.ts';
 import { TransferLinkCodec } from '../transfer/transfer_link_codec.ts';
+import { serverKick } from './server_kick_log.ts';
 import { ServerOnlineStats, SERVER_ONLINE_STATS_CAPABILITY } from './server_online_stats.ts';
 import { helloNegotiate, helloRefuse } from '../handlers/handler_hello.ts';
 import { PROTOCOL_VERSION_MAXIMUM, PROTOCOL_VERSION_MINIMUM } from '../shared/protocol_versioning.ts';
@@ -391,12 +392,13 @@ export class ServerCore {
   sessionMessage(session: ConnectionSession, frame: string | Uint8Array): void {
     if (session.closed) return;
     if (typeof frame !== 'string' && frame[1] === BINARY_FRAME_KIND_CUSTOM) {
-      if (!session.byteBucket.take(frame.byteLength)) return session.close(CLOSE_CODES.rateLimited, 'rate limited');
+      if (!session.byteBucket.take(frame.byteLength))
+        return serverKick(session, CLOSE_CODES.rateLimited, 'rate limited');
       return this.sessionBinary(session, frame);
     }
     const frameBytes = typeof frame === 'string' ? frame.length : frame.byteLength;
     if (!session.messageBucket.take(1) || !session.byteBucket.take(frameBytes)) {
-      session.close(CLOSE_CODES.rateLimited, 'rate limited');
+      serverKick(session, CLOSE_CODES.rateLimited, 'rate limited');
       return;
     }
     if (typeof frame !== 'string') this.sessionBinary(session, frame);
@@ -449,7 +451,7 @@ export class ServerCore {
    * @param reason Short reason (sent in the close frame).
    */
   violation(session: ConnectionSession, reason: string): void {
-    session.close(CLOSE_CODES.protocolViolation, reason.slice(0, 120));
+    serverKick(session, CLOSE_CODES.protocolViolation, reason.slice(0, 120));
   }
 
   /**
