@@ -32,6 +32,8 @@ export const PROTOCOL_VERSION_LIMIT = 0xffff;
  *   from any member to every other member).
  * - `mcp`: browser MCP, `mcp.*` messages that forward JSON-RPC POSTs of
  *   `<WebSocket path>/mcp/<token>` to the listening editor.
+ * - `script.presence`: Solid Script editor presence, `script.select` signals and
+ *   `script.selected` broadcasts.
  */
 export const PROTOCOL_CAPABILITIES = [
   'select',
@@ -42,6 +44,7 @@ export const PROTOCOL_CAPABILITIES = [
   'chat.react',
   'toys',
   'mcp',
+  'script.presence',
 ] as const;
 /** Union of capability names this relay knows. */
 export type ProtocolCapability = (typeof PROTOCOL_CAPABILITIES)[number];

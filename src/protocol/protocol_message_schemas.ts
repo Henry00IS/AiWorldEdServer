@@ -5,6 +5,7 @@ import {
   MCP_TOKEN_LENGTH,
   MCP_TOKEN_PATTERN,
   PROTOCOL_ID,
+  SCRIPT_SELECT_LINES_MAXIMUM,
   SELECT_IDS_MAXIMUM,
   STREAM_KINDS,
   TRANSFER_LINK_PATTERN,
@@ -39,6 +40,7 @@ const SCHEMA_USER_ID: Schema = { type: 'int', min: 1, max: 0xffffffff };
 const SCHEMA_LEASE_ID: Schema = { type: 'int', min: 1, max: Number.MAX_SAFE_INTEGER };
 const SCHEMA_STREAM_ID: Schema = { type: 'int', min: 1, max: 0xffffffff };
 const SCHEMA_OBJECT_ID: Schema = { type: 'string', min: 1, max: 64, pattern: /^[A-Za-z0-9_.:-]+$/ };
+const SCHEMA_OPTIONAL_OBJECT_ID: Schema = { type: 'string', min: 0, max: 64, pattern: /^(?:[A-Za-z0-9_.:-]+)?$/ };
 const SCHEMA_OBJECT_IDS: Schema = { type: 'array', items: SCHEMA_OBJECT_ID, min: 1, max: PROTOCOL_CAPS.idsPerMessage };
 const SCHEMA_ROOM_ID: Schema = { type: 'string', min: 16, max: 16, pattern: /^[A-Za-z0-9_-]{16}$/ };
 const SCHEMA_ASSET_NAME: Schema = {
@@ -219,6 +221,17 @@ export const CLIENT_MESSAGE_SCHEMAS: Readonly<Record<ClientMessageType, Schema>>
       t: { type: 'literal', value: 'select' },
       ids: { type: 'array', items: SCHEMA_OBJECT_ID, min: 0, max: SELECT_IDS_MAXIMUM },
     },
+  },
+  'script.select': {
+    type: 'object',
+    required: {
+      t: { type: 'literal', value: 'script.select' },
+      node: SCHEMA_OPTIONAL_OBJECT_ID,
+      step: SCHEMA_OPTIONAL_OBJECT_ID,
+      caret: SCHEMA_OPTIONAL_OBJECT_ID,
+      lines: { type: 'array', items: SCHEMA_OBJECT_ID, min: 0, max: SCRIPT_SELECT_LINES_MAXIMUM },
+    },
+    optional: { editing: SCHEMA_OBJECT_ID },
   },
   typing: {
     type: 'object',

@@ -146,6 +146,8 @@ export const LOCK_LEASE_MS = 5000;
 export const LOCK_RENEW_INTERVAL_MS = 1500;
 /** Most object ids one `select` presence message may list. */
 export const SELECT_IDS_MAXIMUM = 256;
+/** Most line ids one `script.select` presence message may list. */
+export const SCRIPT_SELECT_LINES_MAXIMUM = 64;
 
 /**
  * One edit operation; `d` is opaque editor data relayed verbatim. `p` lists the
@@ -196,6 +198,22 @@ export interface SelectedMessage {
   t: 'selected';
   by: number;
   ids: string[];
+}
+
+/**
+ * Solid Script editor presence relayed to members that negotiated
+ * `script.presence`. Empty `node` and `step` clear the sender's script
+ * presence. `editing`, when present, identifies the line whose Configurator or
+ * Formula modal is open.
+ */
+export interface ScriptSelectedMessage {
+  t: 'script.selected';
+  by: number;
+  node: string;
+  step: string;
+  caret: string;
+  lines: string[];
+  editing?: string;
 }
 
 /**
@@ -269,6 +287,7 @@ export type ClientMessage =
   | { t: 'lock.release'; r?: number; ids?: string[] }
   | { t: 'lock.renew'; lease: number }
   | { t: 'select'; ids: string[] }
+  | { t: 'script.select'; node: string; step: string; caret: string; lines: string[]; editing?: string }
   | { t: 'typing'; stop?: boolean }
   | { t: 'edit'; seq: number; ops: EditOperation[]; lease?: number }
   | { t: 'verify.result'; q: number; v: VerifyVerdict }

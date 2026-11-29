@@ -8,6 +8,7 @@ import type { ServerCore } from '../server/server_core.ts';
 import { binaryFrameCopyWithPeer, binaryFrameParse } from '../shared/binary_frame.ts';
 import type { ClientMessage } from '../shared/protocol_definitions.ts';
 import { presenceCatchUp } from './handler_presence.ts';
+import { scriptPresenceCatchUp } from './handler_script_select.ts';
 import { toyCatchUp } from './handler_toy.ts';
 import { roomMembershipEnd } from './handler_room.ts';
 
@@ -226,6 +227,7 @@ function streamFinish(room: Room, owner: ConnectionSession, target: ConnectionSe
   target.snapshotTimer = null;
   presenceCatchUp(room, target);
   toyCatchUp(room, target);
+  scriptPresenceCatchUp(room, target);
 }
 
 /**

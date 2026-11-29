@@ -3,7 +3,12 @@
  * world data.
  */
 import type { ConnectionProtocol, ConnectionSession } from '../connection/connection_session.ts';
-import type { RoomListEntry, RoomMemberEntry, StreamKind } from '../shared/protocol_definitions.ts';
+import type {
+  RoomListEntry,
+  RoomMemberEntry,
+  ScriptSelectedMessage,
+  StreamKind,
+} from '../shared/protocol_definitions.ts';
 import { LimiterSharedBudget } from '../network/limiter_shared_budget.ts';
 import { LimiterTokenBucket } from '../network/limiter_token_bucket.ts';
 import { displayNameKey } from '../shared/room_name_policy.ts';
@@ -111,6 +116,11 @@ export class Room {
    * `toys` capability when they finish syncing.
    */
   readonly toyLatest = new Map<number, Uint8Array>();
+  /**
+   * Latest Solid Script editor presence per member, handed to members with
+   * `script.presence` when they finish syncing.
+   */
+  readonly scriptPresenceLatest = new Map<number, ScriptSelectedMessage>();
   /** Id of the last chat message sent in the room (chat itself is not kept). */
   chatSequence = 0;
   /** Reactions of the recent chat messages by id, oldest first. */

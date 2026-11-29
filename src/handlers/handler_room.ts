@@ -11,6 +11,7 @@ import { displayNameNormalize, displayNameUnique, roomNameNormalize } from '../s
 import { chatPurge } from './handler_chat.ts';
 import { typingClear, typingClearAll } from './handler_typing.ts';
 import { presencePurge } from './handler_presence.ts';
+import { scriptPresencePurge } from './handler_script_select.ts';
 import { toyPurge } from './handler_toy.ts';
 import { verifyCancel } from './handler_verify.ts';
 
@@ -539,6 +540,7 @@ function roomMemberRemove(room: Room, session: ConnectionSession): void {
   room.memberDelete(session.user);
   presencePurge(room, session);
   toyPurge(room, session);
+  scriptPresencePurge(room, session);
   sessionRoomStateReset(session);
   roomBroadcastLocks(room, session, [], room.locks.release(session.user));
   for (const stream of room.streamsRemoveFor(session.user)) {
@@ -563,6 +565,7 @@ function roomClose(core: ServerCore, room: Room): void {
   room.customLocks.releaseEverything();
   room.presenceLatest.clear();
   room.toyLatest.clear();
+  room.scriptPresenceLatest.clear();
   for (const member of room.members.values()) verifyCancel(member, 'owner_left');
   room.verifyWaiting.clear();
   for (const member of room.members.values()) {

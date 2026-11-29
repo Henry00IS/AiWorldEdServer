@@ -26,6 +26,7 @@ import { handlerPresence, presenceFlush } from '../handlers/handler_presence.ts'
 import { handlerToy } from '../handlers/handler_toy.ts';
 import { TOY_ENTRIES_MAXIMUM } from '../shared/toy_frame.ts';
 import { handlerLockAcquire, handlerLockRelease, handlerLockRenew, leasesSweep } from '../handlers/handler_lock.ts';
+import { handlerScriptSelect } from '../handlers/handler_script_select.ts';
 import { handlerSelect } from '../handlers/handler_select.ts';
 import { handlerTyping } from '../handlers/handler_typing.ts';
 import { handlerTransfer, handlerTransferChunk, transferSessionClosed } from '../handlers/handler_transfer.ts';
@@ -626,13 +627,33 @@ export class ServerCore {
       case 'lock.renew':
         return handlerLockRenew(this, session, message);
       case 'select':
-        return handlerSelect(this, session, message);
+      case 'script.select':
       case 'typing':
-        return handlerTyping(this, session, message);
+        return this.dispatchPresence(session, message);
       case 'verify.result':
         return handlerVerifyResult(this, session, message, bytes);
       default:
         return this.dispatchTransfer(session, message);
+    }
+  }
+
+  /**
+   * Routes a validated presence message to its handler.
+   *
+   * @param session Sender.
+   * @param message Validated presence message.
+   */
+  private dispatchPresence(
+    session: ConnectionSession,
+    message: Extract<ContentMessage, { t: 'select' | 'script.select' | 'typing' }>,
+  ): void {
+    switch (message.t) {
+      case 'select':
+        return handlerSelect(this, session, message);
+      case 'script.select':
+        return handlerScriptSelect(this, session, message);
+      case 'typing':
+        return handlerTyping(this, session, message);
     }
   }
 

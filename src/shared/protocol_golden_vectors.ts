@@ -145,6 +145,21 @@ const GOLDEN_CLIENT_V2: readonly GoldenClientVector[] = [
     verdict: 'accept',
     frame: `{"t":"chat","text":"shot.png","file":{"link":"${LINK}","name":"shot.png","size":1048576,"mime":"image/png"}}`,
   },
+  {
+    name: 'script.select',
+    verdict: 'accept',
+    frame: '{"t":"script.select","node":"n1","step":"m1","caret":"b1","lines":["b1","b2"],"editing":"b1"}',
+  },
+  {
+    name: 'script.select clear',
+    verdict: 'accept',
+    frame: '{"t":"script.select","node":"","step":"","caret":"","lines":[]}',
+  },
+  {
+    name: 'script.select bad line id',
+    verdict: 'reject',
+    frame: '{"t":"script.select","node":"n1","step":"m1","caret":"b1","lines":["bad id"]}',
+  },
 ];
 
 /** Server frames of protocol version 2. */
@@ -171,6 +186,10 @@ const GOLDEN_SERVER_V2: readonly GoldenServerVector[] = [
   { name: 'transfer.get thumbnail', frame: `{"t":"transfer.get","q":6,"link":"${LINK}","thumbnail":true}` },
   { name: 'transfer.chunk', frame: '{"t":"transfer.chunk","q":5,"offset":262144,"length":262144}' },
   { name: 'transfer_rate_limited', frame: '{"t":"error","r":4,"code":"transfer_rate_limited","retryAfterMs":4200}' },
+  {
+    name: 'script.selected',
+    frame: '{"t":"script.selected","by":2,"node":"n1","step":"m1","caret":"b1","lines":["b1","b2"],"editing":"b1"}',
+  },
 ];
 
 /** Binary frames of protocol version 2. */
