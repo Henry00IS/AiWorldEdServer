@@ -6,9 +6,13 @@ import {
   PRESENCE_CHARACTER_FLAG_RUN,
   PRESENCE_CHARACTER_FLAG_WALL_PUSH,
   PRESENCE_CHARACTER_FLAGS_MASK,
+  PRESENCE_FORMAT_VERSION,
+  PRESENCE_FORMAT_VERSION_PLAIN,
+  PRESENCE_GRAVITY_BYTES,
   PRESENCE_ID_CHARACTER,
   presenceFrameCheck,
   presenceFrameDecode,
+  presenceFrameDowngrade,
   presenceFrameEncode,
   presenceFrameRelay,
   presenceQuaternionPack,
@@ -23,6 +27,9 @@ const CAMERA: PresenceEntry = {
   fov: 60,
 };
 const CHARACTER: PresenceEntry = { id: PRESENCE_ID_CHARACTER, position: [3, 0, -4], quaternion: [0, 0, 0, 1], fov: 0 };
+const UPSIDE_DOWN: [number, number, number, number] = [1, 0, 0, 0];
+const STANDING: PresenceEntry = { ...CHARACTER, fov: PRESENCE_CHARACTER_FLAG_GROUNDED };
+const BOOTED: PresenceEntry = { ...STANDING, gravity: { gear: 1, stance: 2, quaternion: UPSIDE_DOWN } };
 
 /**
  * Measures the angle in degrees between two unit quaternions.
@@ -89,6 +96,39 @@ describe('presence frame', () => {
     );
   });
 
+  test('a character carries its gear, stance and gravity frame in format 2; others stay format 1', () => {
+    const frame = presenceFrameEncode([CAMERA, BOOTED]);
+    expect(frame[2]).toBe(PRESENCE_FORMAT_VERSION);
+    expect(frame.byteLength).toBe(4 + 2 * PRESENCE_ENTRY_BYTES + PRESENCE_GRAVITY_BYTES);
+    expect(presenceFrameEncode([CAMERA, CHARACTER])[2]).toBe(PRESENCE_FORMAT_VERSION_PLAIN);
+    expect(presenceFrameCheck(frame)).toBe(true);
+    const character = presenceFrameDecode(presenceFrameRelay(frame, 9))?.entries[1];
+    expect(character?.fov).toBe(PRESENCE_CHARACTER_FLAG_GROUNDED);
+    expect([character?.gravity?.gear, character?.gravity?.stance]).toEqual([1, 2]);
+    expect(quaternionAngle(character?.gravity?.quaternion ?? [], UPSIDE_DOWN)).toBeLessThan(0.2);
+  });
+
+  test('every gear and stance round trips; undefined values and cut extensions are refused', () => {
+    for (let gear = 0; gear <= 2; gear++)
+      for (let stance = 0; stance <= 3; stance++) {
+        const frame = presenceFrameEncode([{ ...CHARACTER, gravity: { gear, stance, quaternion: UPSIDE_DOWN } }]);
+        expect(presenceFrameDecode(presenceFrameRelay(frame, 5))?.entries[0]?.gravity).toMatchObject({ gear, stance });
+      }
+    const good = presenceFrameEncode([BOOTED]);
+    const state = 4 + PRESENCE_ENTRY_BYTES;
+    for (const value of [3, 4 << 2, 0x80])
+      expect(presenceFrameCheck(frameByteReplaced(good, state, value))).toBe(false);
+    expect(presenceFrameCheck(good.subarray(0, good.byteLength - 1))).toBe(false);
+    expect(presenceFrameCheck(frameByteReplaced(good, 2, PRESENCE_FORMAT_VERSION_PLAIN))).toBe(false);
+  });
+
+  test('the format 1 copy drops the extensions and matches a plain frame byte for byte', () => {
+    const relayed = presenceFrameRelay(presenceFrameEncode([BOOTED, CAMERA]), 4);
+    const plain = presenceFrameRelay(presenceFrameEncode([STANDING, CAMERA]), 4);
+    expect(presenceFrameDowngrade(relayed)).toEqual(plain);
+    expect(presenceFrameDowngrade(plain)).toBe(plain);
+  });
+
   test('an empty frame (presence cleared) is valid', () => {
     const decoded = presenceFrameDecode(presenceFrameRelay(presenceFrameEncode([]), 3));
     expect(decoded).toEqual({ sender: 3, entries: [] });
@@ -114,7 +154,7 @@ describe('presence frame', () => {
 
   test('rejects malformed frames', () => {
     for (const frame of framesMalformed(presenceFrameEncode([CAMERA]))) expect(presenceFrameCheck(frame)).toBe(false);
-    expect(PRESENCE_CLIENT_FRAME_BYTES_MAXIMUM).toBe(4 + 6 * PRESENCE_ENTRY_BYTES);
+    expect(PRESENCE_CLIENT_FRAME_BYTES_MAXIMUM).toBe(4 + 6 * PRESENCE_ENTRY_BYTES + PRESENCE_GRAVITY_BYTES);
   });
 });
 

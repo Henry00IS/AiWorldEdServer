@@ -34,6 +34,9 @@ export const PROTOCOL_VERSION_LIMIT = 0xffff;
  *   `<WebSocket path>/mcp/<token>` to the listening editor.
  * - `script.presence`: Solid Script editor presence, `script.select` signals and
  *   `script.selected` broadcasts.
+ * - `presence.gravity`: presence frames of format 2, whose play-mode character
+ *   carries its gear, stance and gravity frame (members without it receive
+ *   format 1 copies).
  */
 export const PROTOCOL_CAPABILITIES = [
   'select',
@@ -45,6 +48,7 @@ export const PROTOCOL_CAPABILITIES = [
   'toys',
   'mcp',
   'script.presence',
+  'presence.gravity',
 ] as const;
 /** Union of capability names this relay knows. */
 export type ProtocolCapability = (typeof PROTOCOL_CAPABILITIES)[number];

@@ -4,12 +4,19 @@
  * and frames leave the mailbox while the recipient's outbound queue is empty
  * and its socket buffer is nearly drained, so presence never delays or queues
  * behind edits and never builds a backlog. Behind a long bulk stream the
- * mailbox goes ahead of the queue at most every PRESENCE_INTERLEAVE_MS.
+ * mailbox goes ahead of the queue at most every PRESENCE_INTERLEAVE_MS. Members
+ * without the `presence.gravity` capability receive format 1 copies.
  */
 import type { ConnectionSession } from '../connection/connection_session.ts';
 import type { Room } from '../rooms/room.ts';
 import type { ServerCore } from '../server/server_core.ts';
-import { presenceFrameCheck, presenceFrameRelay } from '../shared/presence_frame.ts';
+import {
+  PRESENCE_FORMAT_VERSION_PLAIN,
+  PRESENCE_GRAVITY_CAPABILITY,
+  presenceFrameCheck,
+  presenceFrameDowngrade,
+  presenceFrameRelay,
+} from '../shared/presence_frame.ts';
 
 /** Longest time presence waits behind a busy outbound queue before going ahead. */
 export const PRESENCE_INTERLEAVE_MS = 200;
@@ -17,7 +24,7 @@ export const PRESENCE_INTERLEAVE_MS = 200;
 /**
  * Validates a presence frame and offers it to every other synced member. Frames
  * from members that are not synced yet and frames over the presence rate are
- * dropped silently.
+ * dropped silently; format 2 frames need the `presence.gravity` capability.
  *
  * @param core Relay core.
  * @param session Sender.
@@ -25,12 +32,14 @@ export const PRESENCE_INTERLEAVE_MS = 200;
  */
 export function handlerPresence(core: ServerCore, session: ConnectionSession, frame: Uint8Array): void {
   if (!presenceFrameCheck(frame)) return core.violation(session, 'malformed presence frame');
+  if (frame[2] !== PRESENCE_FORMAT_VERSION_PLAIN && !session.protocol.caps.has(PRESENCE_GRAVITY_CAPABILITY))
+    return core.violation(session, 'presence.gravity capability not agreed');
   const room = session.room;
   if (!room || !session.synced || !session.presenceBucket.take(1)) return;
   const relayed = presenceFrameRelay(frame, session.user);
   room.presenceLatest.set(session.user, relayed);
   for (const member of room.members.values()) {
-    if (member !== session && member.synced) presenceOffer(member, session.user, relayed);
+    if (member !== session && member.synced) presenceOffer(member, session.user, presenceFor(member, relayed));
   }
 }
 
@@ -81,7 +90,20 @@ export function presenceFlush(recipient: ConnectionSession, now: number = Date.n
  * @param member Newly synced member.
  */
 export function presenceCatchUp(room: Room, member: ConnectionSession): void {
-  for (const [sender, frame] of room.presenceLatest) if (sender !== member.user) presenceOffer(member, sender, frame);
+  for (const [sender, frame] of room.presenceLatest)
+    if (sender !== member.user) presenceOffer(member, sender, presenceFor(member, frame));
+}
+
+/**
+ * Returns a relayed presence frame as a recipient reads it: as is with the
+ * `presence.gravity` capability, else its format 1 copy.
+ *
+ * @param recipient Recipient.
+ * @param frame Relayed presence frame.
+ * @returns Frame to deliver.
+ */
+function presenceFor(recipient: ConnectionSession, frame: Uint8Array): Uint8Array {
+  return recipient.protocol.caps.has(PRESENCE_GRAVITY_CAPABILITY) ? frame : presenceFrameDowngrade(frame);
 }
 
 /**

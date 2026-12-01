@@ -2,7 +2,15 @@
 import { TEST_COMPATIBILITY_IDENTITY as compatibility } from '../support/test_client.ts';
 import { afterAll, afterEach, beforeAll, describe, expect, test } from 'bun:test';
 import { collabServerStart, type CollabServer } from '../../src/server/server_collab.ts';
-import { presenceFrameDecode, presenceFrameEncode, type PresenceEntry } from '../../src/shared/presence_frame.ts';
+import {
+  PRESENCE_FORMAT_VERSION,
+  PRESENCE_FORMAT_VERSION_PLAIN,
+  PRESENCE_GRAVITY_CAPABILITY,
+  PRESENCE_ID_CHARACTER,
+  presenceFrameDecode,
+  presenceFrameEncode,
+  type PresenceEntry,
+} from '../../src/shared/presence_frame.ts';
 import { CLOSE_CODES } from '../../src/shared/protocol_definitions.ts';
 import { TestClient, type TestMessage } from '../support/test_client.ts';
 import { testConfiguration } from '../support/test_configuration.ts';
@@ -16,10 +24,11 @@ const clients: TestClient[] = [];
  * Connects a client that is closed after the test.
  *
  * @param name Optional display name sent with hello.
+ * @param caps Capabilities sent with hello (default `select`).
  * @returns Connected client.
  */
-async function connect(name?: string): Promise<TestClient> {
-  const client = await TestClient.connect(port, name ? { name } : {});
+async function connect(name?: string, caps?: string[]): Promise<TestClient> {
+  const client = await TestClient.connect(port, { ...(name ? { name } : {}), ...(caps ? { caps } : {}) });
   clients.push(client);
   return client;
 }
@@ -117,6 +126,18 @@ function memberNameColors(joined: TestMessage): [string, number][] {
   return joined.members.map((member: { name: string; color: number }) => [member.name, member.color]).sort();
 }
 
+/**
+ * Reads the presence format version of every binary frame a client received.
+ *
+ * @param client Receiving client.
+ * @returns Format version bytes in arrival order.
+ */
+function presenceVersions(client: TestClient): number[] {
+  return client.inbox
+    .filter((item) => item.kind === 'binary')
+    .map((item) => (item as { data: Uint8Array }).data[2] ?? 0);
+}
+
 describe('names and colors', () => {
   test('display names from create and join, lowest free color slots in every event', async () => {
     const owner = await connect('Old Name');
@@ -205,6 +226,37 @@ describe('presence', () => {
     await owner.next('member.left');
     const { joiner: late } = await testRoomJoinSynced(await connect(), owner, roomId);
     expect(await presenceDrain(late)).toEqual([{ sender: owner.user, x: 7 }]);
+  });
+
+  test('gravity presence reaches members with presence.gravity in format 2, the others in format 1', async () => {
+    const caps = ['select', PRESENCE_GRAVITY_CAPABILITY];
+    const owner = await connect('Owner', caps);
+    const roomId = await roomCreate(owner);
+    const { joiner: plain } = await testRoomJoinSynced(await connect('Plain'), owner, roomId);
+    const { joiner: booted } = await testRoomJoinSynced(await connect('Booted', caps), owner, roomId);
+    const character: PresenceEntry = {
+      id: PRESENCE_ID_CHARACTER,
+      position: [1, 2, 3],
+      quaternion: [0, 0, 0, 1],
+      fov: 1,
+    };
+    owner.sendRaw(presenceFrameEncode([{ ...character, gravity: { gear: 1, stance: 0, quaternion: [1, 0, 0, 0] } }]));
+    await Bun.sleep(150);
+    expect(presenceVersions(booted)).toEqual([PRESENCE_FORMAT_VERSION]);
+    expect(presenceVersions(plain)).toEqual([PRESENCE_FORMAT_VERSION_PLAIN]);
+    expect(await presenceDrain(plain, 0)).toEqual([{ sender: owner.user, x: 1 }]);
+  });
+
+  test('format 2 presence without presence.gravity closes the connection', async () => {
+    const { member } = await roomPair();
+    const character: PresenceEntry = {
+      id: PRESENCE_ID_CHARACTER,
+      position: [1, 2, 3],
+      quaternion: [0, 0, 0, 1],
+      fov: 0,
+    };
+    member.sendRaw(presenceFrameEncode([{ ...character, gravity: { gear: 2, stance: 1, quaternion: [0, 0, 0, 1] } }]));
+    expect(await member.closed()).toBe(CLOSE_CODES.protocolViolation);
   });
 
   test('malformed presence frames close the connection', async () => {

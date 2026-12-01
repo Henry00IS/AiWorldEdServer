@@ -365,6 +365,14 @@ const GOLDEN_BINARY_V3: readonly GoldenBinaryVector[] = [
   { name: 'stream chunk stream 1 peer 7 payload 010203', hex: 'a70100000000000100000007010203' },
   { name: 'presence client camera 0 at 1,2,3 fov 90', hex: 'a7020101003f8000004000000040400000e00802005a' },
   { name: 'presence relayed from user 7', hex: 'a702010100000007003f8000004000000040400000e00802005a' },
+  {
+    name: 'presence client character at 1,2,3 grounded, boots, hanging, upside down',
+    hex: 'a7020201ff3f8000004000000040400000e0080200090920080200',
+  },
+  {
+    name: 'presence character with gravity relayed from user 7',
+    hex: 'a702020100000007ff3f8000004000000040400000e0080200090920080200',
+  },
   { name: 'transfer chunk q 5 offset 262144 payload 010203', hex: 'a70300000000000500040000010203' },
 ];
 

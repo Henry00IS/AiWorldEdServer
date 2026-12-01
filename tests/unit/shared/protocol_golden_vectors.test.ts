@@ -7,7 +7,13 @@ import { describe, expect, test } from 'bun:test';
 import { helloNegotiate } from '../../../src/handlers/handler_hello.ts';
 import { protocolMessageDecode } from '../../../src/protocol/protocol_message_decoder.ts';
 import { binaryFrameEncode, transferFrameEncode } from '../../../src/shared/binary_frame.ts';
-import { presenceFrameCheck, presenceFrameEncode, presenceFrameRelay } from '../../../src/shared/presence_frame.ts';
+import {
+  PRESENCE_CHARACTER_FLAG_GROUNDED,
+  PRESENCE_ID_CHARACTER,
+  presenceFrameCheck,
+  presenceFrameEncode,
+  presenceFrameRelay,
+} from '../../../src/shared/presence_frame.ts';
 import type { ClientMessage } from '../../../src/shared/protocol_definitions.ts';
 import { PROTOCOL_GOLDEN_VECTORS_V3 as V3, type GoldenVerdict } from '../../../src/shared/protocol_golden_vectors.ts';
 import { protocolMismatchMessage, protocolUnsupportedMessage } from '../../../src/shared/protocol_versioning.ts';
@@ -36,6 +42,23 @@ function hexOf(bytes: Uint8Array): string {
   return Buffer.from(bytes).toString('hex');
 }
 
+/**
+ * Encodes the golden presence frame of a grounded character wearing boots.
+ *
+ * @returns Format 2 presence frame.
+ */
+function bootedCharacterFrame(): Uint8Array {
+  return presenceFrameEncode([
+    {
+      id: PRESENCE_ID_CHARACTER,
+      position: [1, 2, 3],
+      quaternion: [0, 0, 0, 1],
+      fov: PRESENCE_CHARACTER_FLAG_GROUNDED,
+      gravity: { gear: 1, stance: 2, quaternion: [1, 0, 0, 0] },
+    },
+  ]);
+}
+
 describe('protocol v3 golden vectors', () => {
   test.each(V3.client.map((vector) => [vector.name, vector] as const))('client %s', (_name, vector) => {
     expect(verdictOf(vector.frame)).toBe(vector.verdict);
@@ -53,10 +76,14 @@ describe('protocol v3 golden vectors', () => {
   test('binary frames match the encoders byte for byte', () => {
     const frame = presenceFrameEncode([{ id: 0, position: [1, 2, 3], quaternion: [0, 0, 0, 1], fov: 90 }]);
     expect(presenceFrameCheck(frame)).toBe(true);
+    const character = bootedCharacterFrame();
+    expect(presenceFrameCheck(character)).toBe(true);
     const encoded = [
       binaryFrameEncode(1, 7, new Uint8Array([1, 2, 3])),
       frame,
       presenceFrameRelay(frame, 7),
+      character,
+      presenceFrameRelay(character, 7),
       transferFrameEncode(5, 262144, new Uint8Array([1, 2, 3])),
     ];
     expect(encoded.map(hexOf)).toEqual(V3.binary.map((vector) => vector.hex));
